@@ -173,7 +173,7 @@ const ALLERGENS = [
   "Erdnüsse", "Schalenfrüchte/ Nüsse", "Mandeln", "Haselnüsse", "Walnüsse",
   "Cashewnüsse", "Pistazien", "Lupine", "Krebstiere", "Weichtiere",
   "Sulfit/ Schwefeldioxid",
-].map((x) => x.toLowerCase());
+].map((x) => x.toLowerCase().replace(/\s*\/\s*/g, "/")); // „Milch/ Milchzucker“ = „Milch/Milchzucker“
 const ADDITIVES = [
   "farbstoff", "konservierungsstoff", "antioxidationsmittel", "phosphat",
   "geschmacksverstärker", "süßungsmittel", "koffeinhaltig", "chininhaltig",
@@ -270,7 +270,7 @@ export function cleanMeal(meal) {
       allergens.push("Alkohol"); // wichtig für manche (Schwangere, Religion) – bei den Allergenen zeigen
     } else if (ADDITIVES.some((a) => l.includes(a))) {
       // andere Zusatzstoffe ("enthält Farbstoff") weglassen, sind keine Beilage
-    } else if (ALLERGENS.includes(l)) {
+    } else if (ALLERGENS.includes(l.replace(/\s*\/\s*/g, "/"))) {
       allergens.push(n);
       if (l === "fisch" || l === "krebstiere" || l === "weichtiere") meatLabel = meatLabel || "fisch";
     } else if (MEAT_LABELS[l]) {

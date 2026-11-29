@@ -29,6 +29,7 @@ export const CANTEENS = [
   { id: 68, name: "Mensa Peterssteinweg" },
   { id: 66, name: "Mensa an den Tierkliniken" },
   { id: 69, name: "Mensa Schönauer Straße" },
+  { id: 72, name: "Mensaria am Botanischen Garten" }, // bei OpenMensa „Cafeteria Philipp-Rosenthal-Straße“
 ];
 
 const OPENMENSA = process.env.OPENMENSA_URL || "https://openmensa.org/api/v2";

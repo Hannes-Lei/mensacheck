@@ -121,7 +121,7 @@ export const BADGES = [
   { id: "pasta",    icon: "🍝", name: "Pasta-Profi",       text: "10 Gerichte vom Pastateller",        metric: "pasta",     goal: 10 },
   { id: "starry",   icon: "🌟", name: "Sternenregen",      text: "10-mal volle 5 Sterne vergeben",     metric: "fivestars", goal: 10 },
   { id: "allstar",  icon: "🗺️", name: "Mensa-Weltreise",   text: "In 5 verschiedenen Mensen bewertet", metric: "canteens",  goal: 5 },
-  { id: "complete", icon: "🏆", name: "Leipzig komplett",  text: "In allen 7 Mensen bewertet",         metric: "canteens",  goal: 7 },
+  { id: "complete", icon: "🏆", name: "Leipzig komplett",  text: "In allen 8 Mensen bewertet",         metric: "canteens",  goal: 8 },
   { id: "pasta25",  icon: "🍜", name: "Nudel-Legende",     text: "25 Gerichte vom Pastateller",        metric: "pasta",     goal: 25 },
   { id: "variety",  icon: "🍱", name: "Allesprobierer",    text: "30 verschiedene Gerichte",           metric: "dishes",    goal: 30 },
   { id: "critic",   icon: "🧐", name: "Mensa-Kritiker",    text: "50 Bewertungen",                     metric: "ratings",   goal: 50 },

@@ -7,17 +7,19 @@
 //   /api/push-favorites – vor den Lieblingsgericht-Nachrichten
 //
 // Ablauf für eine Mensa:
-//   1. Plan von OpenMensa holen (kommende Tage + letzter Mensatag)
+//   1. Plan holen: zuerst von der Seite des Studentenwerks (api/_stw.js),
+//      sonst von OpenMensa (kommende Tage + letzter Mensatag)
 //   2. gemerkte Gerichte von heute und vom letzten Mensatag aus Supabase lesen
 //   3. beides zusammenführen (api/_dishes.js): doppelte Einträge, umbenannte
 //      Gerichte, Wok mit/ohne Topping; was nicht mehr auf dem Plan steht
 //      (z.B. ausverkauft), bleibt in der Liste
 //   4. in Supabase festhalten, was gerade auf dem Plan steht – das darf nur der
 //      Server (geheimer Schlüssel SUPABASE_SECRET_KEY aus den Vercel-Einstellungen)
-// Ist OpenMensa nicht erreichbar, kommt die Liste nur aus den gemerkten Gerichten.
+// Sind beide nicht erreichbar, kommt die Liste nur aus den gemerkten Gerichten.
 // Dateien mit _ am Anfang sind in Vercel keine eigene Adresse.
 // ============================================================================
 import { cleanMeal, cleanDay, buildDay, classify, combineSameName } from "./_dishes.js";
+import { stwWeek } from "./_stw.js";
 
 // Alle Mensen des Studentenwerks Leipzig mit ihrer OpenMensa-Nummer.
 // Neue Mensa dazunehmen? Hier eine Zeile ergänzen (und in SQL bei check_in).
@@ -142,30 +144,45 @@ function toRows(meals, stored = []) {
 }
 
 // Ergebnis: { days, source, saved }
-//   source  "plan" = frisch von OpenMensa · "archiv" = OpenMensa nicht erreichbar,
+//   source  "plan" = frisch (Studentenwerk oder OpenMensa) · "archiv" = beide nicht erreichbar,
 //           Liste stammt aus den gemerkten Gerichten
 export async function loadCanteen(canteen, { write = true } = {}) {
   const today = berlinDate(0);
   const prev = lastMensaDay(today);
   const now = Date.now();
 
-  // 1. OpenMensa und gemerkte Gerichte gleichzeitig holen
-  const [upcomingRes, prevRes, rowsRes] = await Promise.allSettled([
+  // 1. Studentenwerk-Seite, OpenMensa und gemerkte Gerichte gleichzeitig holen
+  const [stwRes, upcomingRes, prevRes, rowsRes] = await Promise.allSettled([
+    stwWeek(today, [prev]),
     openMensa(`/canteens/${canteen.id}/meals`),
     openMensa(`/canteens/${canteen.id}/days/${prev}/meals`),
     readRows(canteen.id, [prev, today]),
   ]);
-  const planOk = upcomingRes.status === "fulfilled";
+  const stw = stwRes.status === "fulfilled" ? stwRes.value : new Map();
+  if (stwRes.status === "rejected") console.error(`Studentenwerk: ${stwRes.reason}`);
+  const omOk = upcomingRes.status === "fulfilled";
+  if (!omOk) console.error(`OpenMensa ${canteen.id}: ${upcomingRes.reason}`);
   const rows = rowsRes.status === "fulfilled" ? rowsRes.value || [] : [];
   if (rowsRes.status === "rejected") console.error(String(rowsRes.reason));
-  if (!planOk) console.error(`OpenMensa ${canteen.id}: ${upcomingRes.reason}`);
+
+  // Gerichte eines Tages: zuerst vom Studentenwerk, sonst von OpenMensa
+  const fromStw = (date) => stw.get(date)?.canteens?.[canteen.id] || null;
+  const omDays = (omOk && Array.isArray(upcomingRes.value) ? upcomingRes.value : []).filter((d) => d && d.date >= today);
+  const dates = [...new Set([...omDays.map((d) => d.date), ...[...stw.keys()].filter((d) => d >= today)])].sort();
+  const upcoming = dates.map((date) => {
+    const s = fromStw(date);
+    if (s?.length) return { date, closed: false, meals: s.map(cleanMeal), source: "stw" };
+    const o = omDays.find((d) => d.date === date);
+    if (o) return { date, closed: !!o.closed, meals: (o.meals || []).map(cleanMeal), source: "openmensa" };
+    return null; // weder Studentenwerk noch OpenMensa haben etwas für diese Mensa an dem Tag
+  }).filter(Boolean).filter((d) => !(d.closed && isWeekend(d.date)));
+  const planOk = upcoming.some((d) => d.meals.length) || omOk;
   if (!planOk && rows.length === 0) throw new Error("Speiseplan gerade nicht erreichbar.");
 
-  const upcoming = (planOk && Array.isArray(upcomingRes.value) ? upcomingRes.value : [])
-    .filter((d) => d && d.date >= today)
-    .map((d) => ({ date: d.date, closed: !!d.closed, meals: (d.meals || []).map(cleanMeal) }));
-  const prevMeals = prevRes.status === "fulfilled" && Array.isArray(prevRes.value) ? prevRes.value.map(cleanMeal) : null;
-  const todayPlan = upcoming.find((d) => d.date === today && !d.closed) || null;
+  const prevStw = fromStw(prev);
+  const prevMeals = prevStw?.length ? prevStw.map(cleanMeal)
+    : prevRes.status === "fulfilled" && Array.isArray(prevRes.value) ? prevRes.value.map(cleanMeal) : null;
+  const todayPlan = upcoming.find((d) => d.date === today && !d.closed && d.meals.length) || null;
 
   // 2. Heute und letzter Mensatag: Plan + gemerkte Gerichte
   const sync = [];
@@ -173,13 +190,13 @@ export async function loadCanteen(canteen, { write = true } = {}) {
     const dayRows = rows.filter((r) => r.meal_date === date);
     if (!planMeals?.length && dayRows.length === 0) return null;
     const { meals, merges } = mergeDay(planMeals, dayRows, now, live);
-    // nur merken, was wirklich von OpenMensa kam; am Wochenende gibt es keinen Mensatag
+    // nur merken, was wirklich frisch vom Plan kam; am Wochenende gibt es keinen Mensatag
     if (planMeals?.length && !isWeekend(date)) sync.push({ date, rows: toRows(planMeals, dayRows), merges, touch: live });
     else if (merges.length) sync.push({ date, rows: [], merges, touch: false });
     return { date, closed: false, meals };
   };
-  // Ist OpenMensa nicht erreichbar, kommt alles aus den gemerkten Gerichten
-  const prevDay = dayOf(prev, planOk ? prevMeals : null, false);
+  // Ist kein Plan erreichbar, kommt alles aus den gemerkten Gerichten
+  const prevDay = dayOf(prev, prevMeals, false);
   const todayDay = dayOf(today, todayPlan ? todayPlan.meals : null, true);
 
   // 3. Antwort: letzter Mensatag, heute, kommende Tage

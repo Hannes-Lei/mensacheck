@@ -161,7 +161,7 @@ export function toppingIsVeg(text) {
   return /\((vegetarisch|vegan)\)/i.test(text || "") || !nameMeat(text);
 }
 export function toppingLabel(text) {
-  return String(text || "").replace(/\s*\((vegetarisch|vegan)\)\s*/gi, " ").replace(/\s+/g, " ").trim();
+  return String(text || "").replace(/\s*\((vegetarisch|vegan)\)\s*/gi, " ").replace(/^\s*(oder|und)\s+/i, "").replace(/\s+/g, " ").trim();
 }
 
 // ---- 3) Einen Eintrag von OpenMensa aufräumen --------------------------------
@@ -222,12 +222,18 @@ export function uniqueByKey(list) {
 }
 
 // vegan · vegetarisch · fleisch · fisch · null (unbekannt – lieber kein Etikett als ein falsches)
-export function classify({ name, category, hasVegan, hasVegetarian, meatLabel }) {
+export function classify({ name, category, hasVegan, hasVegetarian, meatLabel, exactLabels = false }) {
   const cat = (category || "").toLowerCase();
   const fromName = nameMeat(name);
   const veganName = /(^|[\s,(])vegan/i.test(name || "");
   const veggieName = /vegetarisch|veggie/i.test(name || "");
 
+  // Von der Studentenwerk-Seite haben auch Pasta-/Pizza-Sorten EIGENE, genaue
+  // Kennzeichen (z.B. „Bolognese aus roten Linsen“ = Vegan) – die gelten dann zuerst
+  if (SHARED_COUNTER.test(cat) && exactLabels && (meatLabel || hasVegan || hasVegetarian)) {
+    if (meatLabel) return meatLabel;
+    return hasVegan ? "vegan" : "vegetarisch";
+  }
   if (SHARED_COUNTER.test(cat)) {
     // Pasta/Pizza: erst der Name der Sorte, dann die Angaben – aber nur, wenn
     // sie sich nicht widersprechen (Fleisch UND vegetarisch = gilt für die Theke)
@@ -286,7 +292,7 @@ export function cleanMeal(meal) {
 
   const name = tidy(meal.name);
   const category = tidy(meal.category);
-  const kind = classify({ name, category, hasVegan, hasVegetarian, meatLabel });
+  const kind = classify({ name, category, hasVegan, hasVegetarian, meatLabel, exactLabels: !!meal.exactLabels });
 
   return {
     id: meal.id,

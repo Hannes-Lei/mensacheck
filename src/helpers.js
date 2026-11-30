@@ -199,7 +199,7 @@ export function mealGroup(m) {
 export const NO_TOPPING = "ohne Topping"; // nur noch für ältere Bewertungen
 export const variantIsVeg = (s) => toppingIsVeg(s);
 export const variantLabel = (s) => toppingLabel(s);
-export const variantIcon = (s) => (s === NO_TOPPING ? "🍚" : variantIsVeg(s) ? "🥦" : "🍗");
+export const variantIcon = (s) => (s === NO_TOPPING ? "🍚" : variantIsVeg(s) ? "🥦" : nameMeat(s) === "fisch" ? "🐟" : "🍗");
 // Gleiches Topping, auch wenn es leicht anders geschrieben ist?
 export const sameTopping = (a, b) => !!a && !!b && (a === b || sharedKey(toppingLabel(a)) === sharedKey(toppingLabel(b)));
 export function mealVariants(m) {

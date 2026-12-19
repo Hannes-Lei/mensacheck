@@ -44,7 +44,25 @@ const TABS = [
   { id: "me", label: "Ich", icon: "👤" },
 ];
 
+// Ist gerade ein Textfeld aktiv (Tastatur offen)? Dann wird die untere Leiste
+// ausgeblendet – auf dem iPhone rutscht sie sonst über die Tastatur (Hannes, 19.12.).
+const isTextField = (el) => !!el && (el.tagName === "TEXTAREA" || el.isContentEditable
+  || (el.tagName === "INPUT" && !["checkbox", "radio", "range", "button", "submit", "file", "color"].includes(el.type)));
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const check = () => setOpen(isTextField(document.activeElement));
+    // kurz warten: beim Wechsel zwischen zwei Feldern kommt erst focusout, dann focusin
+    const later = () => setTimeout(check, 50);
+    document.addEventListener("focusin", check);
+    document.addEventListener("focusout", later);
+    return () => { document.removeEventListener("focusin", check); document.removeEventListener("focusout", later); };
+  }, []);
+  return open;
+}
+
 export default function MensaCheck() {
+  const keyboardOpen = useKeyboardOpen();
   const [tab, setTab] = useState("today");
   const [canteens, setCanteens] = useState([]);
   const [canteenId, setCanteenId] = useState(loadSavedCanteen() || 63);
@@ -412,7 +430,7 @@ export default function MensaCheck() {
         <LegalLinks onOpen={setLegal} />
       </footer>
 
-      <nav style={styles.nav} aria-label="Hauptnavigation">
+      <nav style={{ ...styles.nav, ...(keyboardOpen ? { display: "none" } : {}) }} aria-label="Hauptnavigation">
         <div style={styles.navInner}>
           {TABS.map((t) => (
             <button

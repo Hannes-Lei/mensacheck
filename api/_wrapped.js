@@ -70,11 +70,15 @@ export function wrappedReleaseDay(y, m) {
 //   ab dem Erscheinungstag (11 Uhr) der laufende Monat (early = wird bis Monatsende ergänzt),
 //   vorher der letzte Monat.
 // releasedToday = heute ist der Erscheinungstag und es ist schon 11 Uhr
+// pushWindow    = die Nachricht darf (noch) verschickt werden: ab Erscheinen 7 Tage lang.
+//                 Hakt der Zeitplan um 11 Uhr, wird sie nachgeholt, sobald jemand die
+//                 App öffnet. Jede Person bekommt sie trotzdem nur einmal.
 export function currentMonthWrapped({ date, hour } = berlinNow()) {
   const [y, mo] = date.split("-").map(Number); const m = mo - 1;
   const release = wrappedReleaseDay(y, m);
   const early = date > release || (date === release && hour >= WRAPPED_HOUR);
   const month = (yy, mm) => ({ key: `${yy}-${mm}`, label: MONTHS[mm], short: "Monat", start: iso(yy, mm, 1), end: iso(yy, mm, lastDay(yy, mm)) });
-  if (early) return { ...month(y, m), early: true, releasedToday: date === release };
+  const daysSince = Math.round((Date.parse(date) - Date.parse(release)) / 86400000);
+  if (early) return { ...month(y, m), early: true, release, releasedToday: date === release, pushWindow: daysSince <= 7 };
   return month(m === 0 ? y - 1 : y, m === 0 ? 11 : m - 1);
 }

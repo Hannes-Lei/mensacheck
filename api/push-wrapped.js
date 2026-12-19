@@ -3,7 +3,8 @@
 // ----------------------------------------------------------------------------
 // Wird am Erscheinungstag um 11 Uhr von der Datenbank aufgerufen (Zeitplan in
 // supabase/20_wrapped_push.sql) und zur Sicherheit auch von der App, sobald
-// jemand sie an dem Tag öffnet.
+// jemand sie öffnet – bis 7 Tage nach dem Erscheinen (Nachholen, falls der
+// Zeitplan nicht geklappt hat). Im Browser aufrufbar: zeigt, was passiert ist.
 // Darf jeder aufrufen: es passiert nur am Erscheinungstag ab 11 Uhr etwas, und
 // jede Person bekommt die Nachricht höchstens einmal pro Monat.
 // Bekommt jeder, der Push-Nachrichten eingeschaltet hat und im Monat etwas
@@ -18,7 +19,7 @@ export default async function handler(req, res) {
 
   const now = berlinNow();
   const w = currentMonthWrapped(now);
-  if (!w.releasedToday) return res.status(200).json({ ...now, hinweis: "Heute erscheint kein Wrapped (oder noch vor 11 Uhr)." });
+  if (!w.pushWindow) return res.status(200).json({ ...now, hinweis: "Gerade ist kein Wrapped zu verschicken (erst ab dem Erscheinungstag 11 Uhr, dann 7 Tage lang)." });
 
   try {
     const queued = await rpc("push_queue_wrapped", {

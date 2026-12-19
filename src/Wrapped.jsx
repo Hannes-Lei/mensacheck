@@ -73,10 +73,10 @@ export function WrappedBanner({ userId, onOpen, active = true }) {
   const special = useMemo(() => semesterSpecial(), []);
   const month = useMemo(() => wrappedPeriods().done, []);
   const [has, setHas] = useState({ special: false, month: false });
-  // Am Erscheinungstag: Server einmal anstoßen, damit die Push-Nachricht sicher rausgeht
-  // (macht nichts, wenn sie schon verschickt ist)
+  // Ab dem Erscheinungstag (7 Tage lang): Server einmal je App-Start anstoßen, damit
+  // die Push-Nachricht sicher rausgeht (macht nichts, wenn sie schon verschickt ist)
   useEffect(() => {
-    if (!month.releasedToday) return;
+    if (!month.pushWindow) return;
     try {
       if (sessionStorage.getItem("schmausi-wrapped-kick") === month.key) return;
       sessionStorage.setItem("schmausi-wrapped-kick", month.key);

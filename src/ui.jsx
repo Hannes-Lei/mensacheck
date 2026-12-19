@@ -228,7 +228,8 @@ export const globalCss = `
   :root { ${cssVars(LIGHT)} color-scheme: light; }
   :root[data-theme="dark"] { ${cssVars(DARK)} color-scheme: dark; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); transition: background .2s; }
+  body { margin: 0; background: var(--bg); transition: background .2s; touch-action: manipulation; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   input, textarea, select, button { font-family: inherit; }
   h1, h2, h3 { font-family: ${FONT_HEAD}; }
   .hscroll::-webkit-scrollbar { display: none; }

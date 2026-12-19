@@ -4,6 +4,7 @@ import { dishKey, friendlyError, BADGES, computeStats } from "./helpers.js";
 import { styles, globalCss, C, Avatar } from "./ui.jsx";
 import AuthSheet, { NewPasswordSheet } from "./AuthSheet.jsx";
 import ErrorBoundary from "./ErrorBoundary.jsx";
+import Skyline from "./Skyline.jsx";
 import TodayTab from "./TodayTab.jsx";
 import RankingTab from "./RankingTab.jsx";
 import ProfileTab from "./ProfileTab.jsx";
@@ -332,8 +333,9 @@ export default function MensaCheck() {
     <div style={styles.page}>
       <style>{globalCss}</style>
 
-      <header style={styles.header}>
-        <div style={styles.topRow}>
+      <header style={{ ...styles.header, position: "relative", overflow: "hidden" }}>
+        <Skyline />
+        <div style={{ ...styles.topRow, position: "relative" }}>
           <div style={styles.brandRow}>
             <span style={styles.logo}>◆</span>
             <h1 style={styles.title}>Schmausi</h1>
@@ -347,7 +349,7 @@ export default function MensaCheck() {
             <button type="button" style={styles.loginBtn} onClick={() => setShowAuth(true)}>Anmelden</button>
           )}
         </div>
-        <p style={styles.subtitle}>{subtitle}</p>
+        <p style={{ ...styles.subtitle, position: "relative" }}>{subtitle}</p>
       </header>
 
       {/* Alle Ansichten bleiben geladen, damit Auswahl und Filter erhalten bleiben */}

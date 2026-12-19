@@ -341,11 +341,8 @@ export default function MensaCheck() {
             <h1 style={styles.title}>Schmausi</h1>
             <span style={styles.city}>Leipzig</span>
           </div>
-          {userId ? (
-            <button type="button" style={{ ...styles.userBtn, display: "inline-flex", alignItems: "center", gap: 6 }} onClick={() => setTab("me")}>
-              {avatarPath ? <Avatar name={username || "?"} path={avatarPath} size={20} /> : "👤"} {username || "…"}
-            </button>
-          ) : (
+          {/* Angemeldet: kein Knopf oben, „Ich“ ist unten in der Leiste (Hannes, 19.12.) */}
+          {!userId && (
             <button type="button" style={styles.loginBtn} onClick={() => setShowAuth(true)}>Anmelden</button>
           )}
         </div>

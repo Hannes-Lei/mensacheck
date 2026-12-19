@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "./supabase.js";
 import { timeAgo, friendlyError, variantLabel, variantIcon, NO_TOPPING } from "./helpers.js";
-import { StarLine, formatStars, Avatar, styles, C } from "./ui.jsx";
+import { StarLine, formatStars, Avatar, ComposeSheet, styles, C } from "./ui.jsx";
 import { kickPush } from "./Push.jsx";
 
 // ============================================================================
@@ -240,19 +240,14 @@ export function Interactions({ rating, userId, username, needLogin, showToast, n
       )}
 
       {replying && (
-        <form
-          onSubmit={(e) => { e.preventDefault(); sendReply(); }}
-          style={{ display: "flex", gap: 6, marginTop: 8 }}
-        >
-          <input
-            value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={noTextLimit ? 25000 : 500} autoFocus
-            placeholder="Antwort schreiben …" aria-label="Antwort"
-            style={{ ...styles.input, padding: "8px 10px", fontSize: 15 }}
-          />
-          <button type="submit" disabled={sending || !draft.trim()} style={{ ...styles.smallPrimary, opacity: draft.trim() ? 1 : 0.5 }}>
-            {sending ? "…" : "Senden"}
-          </button>
-        </form>
+        <ComposeSheet
+          title="Antworten"
+          subtitle={`${rating.user_id === userId ? "Du" : rating.profiles?.username || "Jemand"} · ${rating.meal_name || ""}`}
+          context={rating.comment ? <div style={{ marginTop: 4, whiteSpace: "pre-wrap" }}>„{rating.comment.length > 300 ? rating.comment.slice(0, 300) + " …" : rating.comment}“</div> : null}
+          value={draft} onChange={setDraft}
+          onCancel={() => setReplying(false)} onSave={sendReply} saving={sending}
+          maxLength={noTextLimit ? 25000 : 500} saveLabel="Senden" placeholder="Antwort schreiben …"
+        />
       )}
 
       {report && <ReportSheet target={report} onClose={() => setReport(null)} showToast={showToast} />}

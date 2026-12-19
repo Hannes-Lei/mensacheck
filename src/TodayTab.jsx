@@ -4,7 +4,7 @@ import { supabase } from "./supabase.js";
 import {
   todayBerlin, daysAgo, isWeekend, lastMensaDay, formatPrice, formatAvg, dayLabel, friendlyError, dishKey, dishName, mealVariants, variantLabel, variantIcon, NO_TOPPING, sameTopping, shortDate, mealGroup, isNetworkError,
 } from "./helpers.js";
-import { Stars, StarLine, Chip, DietBadge, Avatar, formatStars, styles, C, FONT_HEAD } from "./ui.jsx";
+import { Stars, StarLine, Chip, DietBadge, Avatar, ComposeSheet, formatStars, styles, C, FONT_HEAD } from "./ui.jsx";
 import { CommentItem, THREAD_SELECT } from "./Interactions.jsx";
 
 // ============================================================================
@@ -249,18 +249,15 @@ function MealCard({
       </div>
 
       {editing && (
-        <div style={{ marginTop: 10 }}>
-          <textarea
-            style={styles.textarea} value={draft} onChange={(e) => setDraft(e.target.value)}
-            maxLength={thread?.noTextLimit ? 25000 : 500} rows={3} placeholder="Wie war's? Portion, Geschmack, Preis-Leistung …" autoFocus
-          />
-          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 6 }}>
-            <button type="button" style={styles.ghostBtn} onClick={() => setEditing(false)}>Abbrechen</button>
-            <button type="button" style={styles.smallPrimary} onClick={saveComment} disabled={saving}>
-              {saving ? "Speichert…" : "Speichern"}
-            </button>
-          </div>
-        </div>
+        <ComposeSheet
+          title={mine?.comment ? "Kommentar bearbeiten" : "Kommentar schreiben"}
+          subtitle={m.name}
+          context={mine?.stars ? <div style={{ marginTop: 2 }}><StarLine value={mine.stars} size={13} /> <span style={{ fontWeight: 700 }}>{formatStars(mine.stars)}</span>{variant ? ` · ${variantIcon(variant)} ${variantLabel(variant)}` : ""}</div> : null}
+          value={draft} onChange={setDraft}
+          onCancel={() => setEditing(false)} onSave={saveComment} saving={saving}
+          maxLength={thread?.noTextLimit ? 25000 : 500} allowEmpty={!!mine?.comment}
+          placeholder="Wie war's? Portion, Geschmack, Preis-Leistung …"
+        />
       )}
 
       {showComments && <CommentList canteenId={canteenId} date={date} mealName={m.name} dishes={dishes} refreshKey={refreshKey} {...thread} />}

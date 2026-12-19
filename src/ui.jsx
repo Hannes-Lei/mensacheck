@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { avatarUrl } from "./supabase.js";
 
 // ============================================================================
@@ -395,3 +396,92 @@ export const styles = {
     fontSize: 14, fontWeight: 700, maxWidth: "calc(100% - 32px)", border: INK,
   },
 };
+
+
+// ============================================================================
+// Schreibfenster für Kommentare und Antworten (Hannes, 19.12.)
+// ----------------------------------------------------------------------------
+// Füllt genau den sichtbaren Bereich ÜBER der Tastatur: oben Abbrechen / Gericht /
+// Speichern, darunter das Textfeld mit dem ganzen Rest an Platz. Der Hintergrund
+// (Mensa-Auswahl, Leiste unten, andere Gerichte) ist verdeckt und scrollt nicht.
+// ============================================================================
+const visibleBox = () => {
+  const v = typeof window !== "undefined" && window.visualViewport;
+  return v ? { top: v.offsetTop, height: v.height } : { top: 0, height: typeof window !== "undefined" ? window.innerHeight : 600 };
+};
+
+export function ComposeSheet({
+  title, subtitle, context = null, value, onChange, onCancel, onSave,
+  saving = false, maxLength = 500, placeholder = "", saveLabel = "Speichern", allowEmpty = false,
+}) {
+  const [box, setBox] = useState(visibleBox);
+  const field = useRef(null);
+
+  useEffect(() => {
+    // Größe an die Tastatur anpassen (iPhone: visualViewport)
+    const v = window.visualViewport;
+    const update = () => { setBox(visibleBox()); if (v && v.offsetTop) window.scrollTo(0, 0); };
+    v?.addEventListener("resize", update);
+    v?.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    // Hintergrund festhalten, damit nichts mitscrollt
+    const y = window.scrollY;
+    const b = document.body.style;
+    const before = { position: b.position, top: b.top, left: b.left, right: b.right, width: b.width, overflow: b.overflow };
+    Object.assign(b, { position: "fixed", top: `-${y}px`, left: "0", right: "0", width: "100%", overflow: "hidden" });
+    const onKey = (e) => { if (e.key === "Escape") onCancel(); };
+    window.addEventListener("keydown", onKey);
+    // Cursor ans Ende setzen
+    const t = setTimeout(() => { const f = field.current; if (f) { f.focus(); const n = f.value.length; f.setSelectionRange(n, n); } }, 30);
+    return () => {
+      clearTimeout(t);
+      v?.removeEventListener("resize", update);
+      v?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      window.removeEventListener("keydown", onKey);
+      Object.assign(b, before);
+      window.scrollTo(0, y);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const canSave = !saving && (allowEmpty || value.trim().length > 0);
+  const near = value.length > maxLength * 0.8;
+
+  return createPortal(
+    <div
+      role="dialog" aria-modal="true" aria-label={title}
+      style={{
+        position: "fixed", left: 0, right: 0, top: box.top, height: box.height, zIndex: 60,
+        background: C.bg, display: "flex", flexDirection: "column",
+        paddingTop: box.top ? 8 : "max(8px, env(safe-area-inset-top))",
+        paddingLeft: "max(14px, env(safe-area-inset-left))", paddingRight: "max(14px, env(safe-area-inset-right))",
+        paddingBottom: 8, boxSizing: "border-box",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, flexShrink: 0 }}>
+        <button type="button" onClick={onCancel} disabled={saving} style={{ ...styles.smallAction, color: C.muted, fontSize: 15 }}>Abbrechen</button>
+        <div style={{ flex: 1, textAlign: "center", fontWeight: 800, fontSize: 15, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>
+        <button type="button" onClick={onSave} disabled={!canSave}
+          style={{ ...styles.smallPrimary, fontSize: 15, opacity: canSave ? 1 : 0.5 }}>
+          {saving ? "…" : saveLabel}
+        </button>
+      </div>
+      {(subtitle || context) && (
+        <div style={{ flexShrink: 0, maxHeight: "28%", overflow: "auto", margin: "4px 0 8px", fontSize: 14, color: C.muted, lineHeight: 1.4 }}>
+          {subtitle && <div style={{ fontWeight: 700, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{subtitle}</div>}
+          {context}
+        </div>
+      )}
+      <textarea
+        ref={field} value={value} onChange={(e) => onChange(e.target.value)} maxLength={maxLength}
+        placeholder={placeholder} aria-label={title}
+        style={{ ...styles.textarea, flex: 1, minHeight: 0, resize: "none", fontSize: 16, lineHeight: 1.45, padding: 12 }}
+      />
+      <div style={{ flexShrink: 0, textAlign: "right", fontSize: 12, color: near ? C.text : C.faint, marginTop: 4 }}>
+        {value.length} / {maxLength}
+      </div>
+    </div>,
+    document.body,
+  );
+}

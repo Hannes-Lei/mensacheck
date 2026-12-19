@@ -322,7 +322,7 @@ export default function FriendsTab({
 
   return (
     <>
-      <div className="sticky-controls" style={styles.controls}>
+      <div style={styles.controls}>
         <div style={styles.chipRow}>
           {groups.length > 1 && <Chip active={selected === "all"} onClick={() => setSelected("all")}>Alle</Chip>}
           {groups.map((g) => (

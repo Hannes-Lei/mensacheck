@@ -4,7 +4,7 @@ import { supabase } from "./supabase.js";
 import {
   todayBerlin, daysAgo, isWeekend, lastMensaDay, formatPrice, formatAvg, dayLabel, friendlyError, dishKey, dishName, mealVariants, variantLabel, variantIcon, NO_TOPPING, sameTopping, shortDate, mealGroup, isNetworkError,
 } from "./helpers.js";
-import { Stars, StarLine, Chip, DietBadge, Avatar, useWritingLock, formatStars, styles, C, FONT_HEAD } from "./ui.jsx";
+import { Stars, StarLine, Chip, DietBadge, Avatar, formatStars, styles, C, FONT_HEAD } from "./ui.jsx";
 import { CommentItem, THREAD_SELECT } from "./Interactions.jsx";
 
 // ============================================================================
@@ -107,10 +107,6 @@ function MealCard({
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  // Beim Schreiben rastet das Gericht ein (kein Scrollen, Feld über der Tastatur)
-  const cardRef = useRef(null);
-  const writeRef = useRef(null);
-  useWritingLock(editing, writeRef, cardRef);
 
   // Wok: Topping antippen (nochmal tippen = wieder ohne Topping)
   const variants = mealVariants(m);
@@ -150,7 +146,7 @@ function MealCard({
   const commentCount = total?.comments || 0;
 
   return (
-    <article ref={cardRef} data-meal={m.name} style={{ ...styles.card, ...(compact ? styles.cardCompact : {}), scrollMarginTop: 200, minWidth: 0 }}>
+    <article data-meal={m.name} style={{ ...styles.card, ...(compact ? styles.cardCompact : {}), scrollMarginTop: 200, minWidth: 0 }}>
       <div style={styles.cardTop}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={styles.metaRow}>
@@ -253,7 +249,7 @@ function MealCard({
       </div>
 
       {editing && (
-        <div ref={writeRef} style={{ marginTop: 10 }}>
+        <div style={{ marginTop: 10 }}>
           <textarea
             style={styles.textarea} value={draft} onChange={(e) => setDraft(e.target.value)}
             maxLength={thread?.noTextLimit ? 25000 : 500} rows={3} placeholder="Wie war's? Portion, Geschmack, Preis-Leistung …" autoFocus
@@ -699,7 +695,7 @@ export default function TodayTab({
 
   return (
     <>
-      <div className="sticky-controls" style={styles.controls}>
+      <div style={styles.controls}>
         <select
           aria-label="Mensa auswählen" value={canteenId}
           onChange={(e) => onCanteenChange(Number(e.target.value))} style={styles.select}

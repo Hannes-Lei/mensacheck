@@ -229,8 +229,6 @@ export const globalCss = `
   :root[data-theme="dark"] { ${cssVars(DARK)} color-scheme: dark; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); transition: background .2s; touch-action: manipulation; }
-  body[data-writing] .sticky-controls, body[data-writing] nav[aria-label="Hauptnavigation"] { display: none !important; }
-  body[data-writing] article:not([data-writing-card]) { opacity: .35; pointer-events: none; transition: opacity .15s; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   input, textarea, select, button { font-family: inherit; }
   h1, h2, h3 { font-family: ${FONT_HEAD}; }
@@ -399,65 +397,4 @@ export const styles = {
 };
 
 
-// ============================================================================
-// Schreiben „einrasten“ (Hannes, 19.12.)
-// ----------------------------------------------------------------------------
-// Solange ein Kommentar oder eine Antwort geschrieben wird:
-//  • die Seite steht still (kein Scrollen), das Gericht bleibt genau so, wie es ist
-//  • das Schreibfeld mit seinen Knöpfen sitzt direkt über der Tastatur
-//  • Mensa-Auswahl oben und die Leiste unten sind ausgeblendet,
-//    die anderen Gerichte blass (und nicht antippbar)
-// active = gerade wird geschrieben · areaRef = Schreibfeld + Knöpfe
-// cardRef = das Gericht (sonst das umgebende <article>)
-// ============================================================================
-export function useWritingLock(active, areaRef, cardRef) {
-  useEffect(() => {
-    if (!active) return undefined;
-    const b = document.body, st = b.style;
-    const before = { position: st.position, top: st.top, left: st.left, right: st.right, width: st.width };
-    const card = cardRef?.current || areaRef.current?.closest("article");
-    b.setAttribute("data-writing", "");
-    card?.setAttribute("data-writing-card", "");
-    let y = window.scrollY;
-    Object.assign(st, { position: "fixed", top: `${-y}px`, left: "0", right: "0", width: "100%" });
 
-    // Schreibbereich unten bündig an den sichtbaren Bereich (über der Tastatur) schieben
-    let raf = 0;
-    const align = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        const area = areaRef.current;
-        if (!area) return;
-        const vv = window.visualViewport;
-        const visBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
-        const delta = visBottom - 12 - area.getBoundingClientRect().bottom;
-        if (Math.abs(delta) < 1) return;
-        y -= delta;
-        st.top = `${-y}px`;
-      });
-    };
-    align();
-    const vv = window.visualViewport;
-    vv?.addEventListener("resize", align);
-    vv?.addEventListener("scroll", align);
-    window.addEventListener("resize", align);
-    const timers = [150, 400, 800].map((ms) => setTimeout(align, ms)); // Tastatur fährt hoch
-    // Wischen bewegt nichts – außer im Schreibfeld selbst (langer Text)
-    const block = (e) => { if (!(e.target instanceof Element && e.target.closest("textarea"))) e.preventDefault(); };
-    document.addEventListener("touchmove", block, { passive: false });
-
-    return () => {
-      cancelAnimationFrame(raf);
-      timers.forEach(clearTimeout);
-      vv?.removeEventListener("resize", align);
-      vv?.removeEventListener("scroll", align);
-      window.removeEventListener("resize", align);
-      document.removeEventListener("touchmove", block);
-      b.removeAttribute("data-writing");
-      card?.removeAttribute("data-writing-card");
-      Object.assign(st, before);
-      window.scrollTo(0, Math.max(0, y));
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active]);
-}

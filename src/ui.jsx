@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect } from "react";
-import { createPortal } from "react-dom";
 import { avatarUrl } from "./supabase.js";
 
 // ============================================================================
@@ -230,6 +229,8 @@ export const globalCss = `
   :root[data-theme="dark"] { ${cssVars(DARK)} color-scheme: dark; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); transition: background .2s; touch-action: manipulation; }
+  body[data-writing] .sticky-controls, body[data-writing] nav[aria-label="Hauptnavigation"] { display: none !important; }
+  body[data-writing] article:not([data-writing-card]) { opacity: .35; pointer-events: none; transition: opacity .15s; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   input, textarea, select, button { font-family: inherit; }
   h1, h2, h3 { font-family: ${FONT_HEAD}; }
@@ -399,89 +400,64 @@ export const styles = {
 
 
 // ============================================================================
-// Schreibfenster für Kommentare und Antworten (Hannes, 19.12.)
+// Schreiben „einrasten“ (Hannes, 19.12.)
 // ----------------------------------------------------------------------------
-// Füllt genau den sichtbaren Bereich ÜBER der Tastatur: oben Abbrechen / Gericht /
-// Speichern, darunter das Textfeld mit dem ganzen Rest an Platz. Der Hintergrund
-// (Mensa-Auswahl, Leiste unten, andere Gerichte) ist verdeckt und scrollt nicht.
+// Solange ein Kommentar oder eine Antwort geschrieben wird:
+//  • die Seite steht still (kein Scrollen), das Gericht bleibt genau so, wie es ist
+//  • das Schreibfeld mit seinen Knöpfen sitzt direkt über der Tastatur
+//  • Mensa-Auswahl oben und die Leiste unten sind ausgeblendet,
+//    die anderen Gerichte blass (und nicht antippbar)
+// active = gerade wird geschrieben · areaRef = Schreibfeld + Knöpfe
+// cardRef = das Gericht (sonst das umgebende <article>)
 // ============================================================================
-const visibleBox = () => {
-  const v = typeof window !== "undefined" && window.visualViewport;
-  return v ? { top: v.offsetTop, height: v.height } : { top: 0, height: typeof window !== "undefined" ? window.innerHeight : 600 };
-};
-
-export function ComposeSheet({
-  title, subtitle, context = null, value, onChange, onCancel, onSave,
-  saving = false, maxLength = 500, placeholder = "", saveLabel = "Speichern", allowEmpty = false,
-}) {
-  const [box, setBox] = useState(visibleBox);
-  const field = useRef(null);
-
+export function useWritingLock(active, areaRef, cardRef) {
   useEffect(() => {
-    // Größe an die Tastatur anpassen (iPhone: visualViewport)
-    const v = window.visualViewport;
-    const update = () => { setBox(visibleBox()); if (v && v.offsetTop) window.scrollTo(0, 0); };
-    v?.addEventListener("resize", update);
-    v?.addEventListener("scroll", update);
-    window.addEventListener("resize", update);
-    // Hintergrund festhalten, damit nichts mitscrollt
-    const y = window.scrollY;
-    const b = document.body.style;
-    const before = { position: b.position, top: b.top, left: b.left, right: b.right, width: b.width, overflow: b.overflow };
-    Object.assign(b, { position: "fixed", top: `-${y}px`, left: "0", right: "0", width: "100%", overflow: "hidden" });
-    const onKey = (e) => { if (e.key === "Escape") onCancel(); };
-    window.addEventListener("keydown", onKey);
-    // Cursor ans Ende setzen
-    const t = setTimeout(() => { const f = field.current; if (f) { f.focus(); const n = f.value.length; f.setSelectionRange(n, n); } }, 30);
+    if (!active) return undefined;
+    const b = document.body, st = b.style;
+    const before = { position: st.position, top: st.top, left: st.left, right: st.right, width: st.width };
+    const card = cardRef?.current || areaRef.current?.closest("article");
+    b.setAttribute("data-writing", "");
+    card?.setAttribute("data-writing-card", "");
+    let y = window.scrollY;
+    Object.assign(st, { position: "fixed", top: `${-y}px`, left: "0", right: "0", width: "100%" });
+
+    // Schreibbereich unten bündig an den sichtbaren Bereich (über der Tastatur) schieben
+    let raf = 0;
+    const align = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const area = areaRef.current;
+        if (!area) return;
+        const vv = window.visualViewport;
+        const visBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+        const delta = visBottom - 12 - area.getBoundingClientRect().bottom;
+        if (Math.abs(delta) < 1) return;
+        y -= delta;
+        st.top = `${-y}px`;
+      });
+    };
+    align();
+    const vv = window.visualViewport;
+    vv?.addEventListener("resize", align);
+    vv?.addEventListener("scroll", align);
+    window.addEventListener("resize", align);
+    const timers = [150, 400, 800].map((ms) => setTimeout(align, ms)); // Tastatur fährt hoch
+    // Wischen bewegt nichts – außer im Schreibfeld selbst (langer Text)
+    const block = (e) => { if (!(e.target instanceof Element && e.target.closest("textarea"))) e.preventDefault(); };
+    document.addEventListener("touchmove", block, { passive: false });
+
     return () => {
-      clearTimeout(t);
-      v?.removeEventListener("resize", update);
-      v?.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-      window.removeEventListener("keydown", onKey);
-      Object.assign(b, before);
-      window.scrollTo(0, y);
+      cancelAnimationFrame(raf);
+      timers.forEach(clearTimeout);
+      vv?.removeEventListener("resize", align);
+      vv?.removeEventListener("scroll", align);
+      window.removeEventListener("resize", align);
+      document.removeEventListener("touchmove", block);
+      b.removeAttribute("data-writing");
+      card?.removeAttribute("data-writing-card");
+      Object.assign(st, before);
+      window.scrollTo(0, Math.max(0, y));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const canSave = !saving && (allowEmpty || value.trim().length > 0);
-  const near = value.length > maxLength * 0.8;
-
-  return createPortal(
-    <div
-      role="dialog" aria-modal="true" aria-label={title}
-      style={{
-        position: "fixed", left: 0, right: 0, top: box.top, height: box.height, zIndex: 60,
-        background: C.bg, display: "flex", flexDirection: "column",
-        paddingTop: box.top ? 8 : "max(8px, env(safe-area-inset-top))",
-        paddingLeft: "max(14px, env(safe-area-inset-left))", paddingRight: "max(14px, env(safe-area-inset-right))",
-        paddingBottom: 8, boxSizing: "border-box",
-      }}
-    >
-      <div style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44, flexShrink: 0 }}>
-        <button type="button" onClick={onCancel} disabled={saving} style={{ ...styles.smallAction, color: C.muted, fontSize: 15 }}>Abbrechen</button>
-        <div style={{ flex: 1, textAlign: "center", fontWeight: 800, fontSize: 15, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</div>
-        <button type="button" onClick={onSave} disabled={!canSave}
-          style={{ ...styles.smallPrimary, fontSize: 15, opacity: canSave ? 1 : 0.5 }}>
-          {saving ? "…" : saveLabel}
-        </button>
-      </div>
-      {(subtitle || context) && (
-        <div style={{ flexShrink: 0, maxHeight: "28%", overflow: "auto", margin: "4px 0 8px", fontSize: 14, color: C.muted, lineHeight: 1.4 }}>
-          {subtitle && <div style={{ fontWeight: 700, color: C.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{subtitle}</div>}
-          {context}
-        </div>
-      )}
-      <textarea
-        ref={field} value={value} onChange={(e) => onChange(e.target.value)} maxLength={maxLength}
-        placeholder={placeholder} aria-label={title}
-        style={{ ...styles.textarea, flex: 1, minHeight: 0, resize: "none", fontSize: 16, lineHeight: 1.45, padding: 12 }}
-      />
-      <div style={{ flexShrink: 0, textAlign: "right", fontSize: 12, color: near ? C.text : C.faint, marginTop: 4 }}>
-        {value.length} / {maxLength}
-      </div>
-    </div>,
-    document.body,
-  );
+  }, [active]);
 }

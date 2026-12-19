@@ -134,7 +134,7 @@ export default function RankingTab({ canteens, canteenId, active, userId, userna
 
   return (
     <>
-      <div style={styles.controls}>
+      <div className="sticky-controls" style={styles.controls}>
         <div style={styles.chipRow}>
           <Chip active={mode === "top"} onClick={() => setMode("top")}>🏆 Top</Chip>
           <Chip active={mode === "flop"} onClick={() => setMode("flop")}>🙈 Flop</Chip>

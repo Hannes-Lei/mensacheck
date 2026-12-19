@@ -4,7 +4,7 @@ import { supabase } from "./supabase.js";
 import {
   todayBerlin, daysAgo, isWeekend, lastMensaDay, formatPrice, formatAvg, dayLabel, friendlyError, dishKey, dishName, mealVariants, variantLabel, variantIcon, NO_TOPPING, sameTopping, shortDate, mealGroup, isNetworkError,
 } from "./helpers.js";
-import { Stars, StarLine, Chip, DietBadge, Avatar, ComposeSheet, formatStars, styles, C, FONT_HEAD } from "./ui.jsx";
+import { Stars, StarLine, Chip, DietBadge, Avatar, useWritingLock, formatStars, styles, C, FONT_HEAD } from "./ui.jsx";
 import { CommentItem, THREAD_SELECT } from "./Interactions.jsx";
 
 // ============================================================================
@@ -107,6 +107,10 @@ function MealCard({
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  // Beim Schreiben rastet das Gericht ein (kein Scrollen, Feld über der Tastatur)
+  const cardRef = useRef(null);
+  const writeRef = useRef(null);
+  useWritingLock(editing, writeRef, cardRef);
 
   // Wok: Topping antippen (nochmal tippen = wieder ohne Topping)
   const variants = mealVariants(m);
@@ -146,7 +150,7 @@ function MealCard({
   const commentCount = total?.comments || 0;
 
   return (
-    <article data-meal={m.name} style={{ ...styles.card, ...(compact ? styles.cardCompact : {}), scrollMarginTop: 200, minWidth: 0 }}>
+    <article ref={cardRef} data-meal={m.name} style={{ ...styles.card, ...(compact ? styles.cardCompact : {}), scrollMarginTop: 200, minWidth: 0 }}>
       <div style={styles.cardTop}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={styles.metaRow}>
@@ -249,15 +253,19 @@ function MealCard({
       </div>
 
       {editing && (
-        <ComposeSheet
-          title={mine?.comment ? "Kommentar bearbeiten" : "Kommentar schreiben"}
-          subtitle={m.name}
-          context={mine?.stars ? <div style={{ marginTop: 2 }}><StarLine value={mine.stars} size={13} /> <span style={{ fontWeight: 700 }}>{formatStars(mine.stars)}</span>{variant ? ` · ${variantIcon(variant)} ${variantLabel(variant)}` : ""}</div> : null}
-          value={draft} onChange={setDraft}
-          onCancel={() => setEditing(false)} onSave={saveComment} saving={saving}
-          maxLength={thread?.noTextLimit ? 25000 : 500} allowEmpty={!!mine?.comment}
-          placeholder="Wie war's? Portion, Geschmack, Preis-Leistung …"
-        />
+        <div ref={writeRef} style={{ marginTop: 10 }}>
+          <textarea
+            style={styles.textarea} value={draft} onChange={(e) => setDraft(e.target.value)}
+            maxLength={thread?.noTextLimit ? 25000 : 500} rows={3} placeholder="Wie war's? Portion, Geschmack, Preis-Leistung …" autoFocus
+            onFocus={(e) => { const n = e.target.value.length; e.target.setSelectionRange(n, n); }}
+          />
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 6 }}>
+            <button type="button" style={styles.ghostBtn} onClick={() => setEditing(false)}>Abbrechen</button>
+            <button type="button" style={styles.smallPrimary} onClick={saveComment} disabled={saving}>
+              {saving ? "Speichert…" : "Speichern"}
+            </button>
+          </div>
+        </div>
       )}
 
       {showComments && <CommentList canteenId={canteenId} date={date} mealName={m.name} dishes={dishes} refreshKey={refreshKey} {...thread} />}
@@ -691,7 +699,7 @@ export default function TodayTab({
 
   return (
     <>
-      <div style={styles.controls}>
+      <div className="sticky-controls" style={styles.controls}>
         <select
           aria-label="Mensa auswählen" value={canteenId}
           onChange={(e) => onCanteenChange(Number(e.target.value))} style={styles.select}
